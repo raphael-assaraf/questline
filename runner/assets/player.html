@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font: 13px system-ui, sans-serif;
+         background: transparent; color: CanvasText; }
+  .wrap { display: flex; flex-direction: column; gap: 8px; padding: 4px; }
+  .bar { display: flex; align-items: baseline; gap: 10px; min-height: 18px; }
+  .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis;
+           white-space: nowrap; }
+  .bar a { margin-left: auto; color: inherit; opacity: .65;
+           text-decoration: none; white-space: nowrap; }
+  .bar a:hover { opacity: 1; text-decoration: underline; }
+  video, img.poster { width: 100%; border-radius: 8px; display: block;
+          background: #111; }
+  .note { opacity: .6; }
+</style>
+<div class="wrap">
+  <div class="bar">
+    <span class="title" id="t">questline film</span>
+    <a id="open" href="#" target="_blank" rel="noreferrer">open the session</a>
+  </div>
+  <video id="v" controls playsinline muted autoplay loop hidden></video>
+  <div class="note" id="n">waiting for the film…</div>
+</div>
+<script>
+  // The MCP App runtime: a JSON-RPC client over postMessage. We ask to
+  // initialize, then render whatever ui/notifications/tool-result
+  // carries. The film plays from a signed URL because this iframe has
+  // no cookies; if the video refuses, the poster stands in, and the
+  // session link always works.
+  let nextId = 1;
+  function send(msg) { window.parent.postMessage(msg, "*"); }
+
+  function render(result) {
+    const s = result && result.structuredContent;
+    if (!s || !s.watchUrl) return;
+    document.getElementById("t").textContent = s.title || "questline film";
+    const open = document.getElementById("open");
+    open.href = s.watchUrl;
+    const note = document.getElementById("n");
+    const v = document.getElementById("v");
+    // The poster image exists only when it has something to show.
+    const poster = () => {
+      if (!s.poster) return false;
+      const img = document.createElement("img");
+      img.className = "poster";
+      img.alt = "film poster";
+      img.src = s.poster;
+      v.insertAdjacentElement("afterend", img);
+      return true;
+    };
+    if (s.film) {
+      v.src = s.film;
+      if (s.poster) v.poster = s.poster;
+      v.hidden = false;
+      note.hidden = true;
+      v.addEventListener("error", () => {
+        v.hidden = true;
+        note.textContent = poster()
+          ? ""
+          : "the film would not play here; open the session";
+        note.hidden = !note.textContent;
+      }, { once: true });
+    } else if (poster()) {
+      note.hidden = true;
+    } else {
+      note.textContent = "film ready: open the session";
+    }
+  }
+
+  window.addEventListener("message", (ev) => {
+    const m = ev.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.method === "ui/notifications/tool-result") {
+      render(m.params);
+    }
+  });
+
+  send({ jsonrpc: "2.0", id: nextId++, method: "ui/initialize",
+         params: { protocolVersion: "2026-01-26", capabilities: {} } });
+</script>

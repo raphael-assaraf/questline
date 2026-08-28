@@ -1,0 +1,51 @@
+[project]
+name = "questline"
+version = "0.5.0"
+description = "Film what your coding agent does in a browser, with the console and network evidence behind it."
+readme = "docs/install/README.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }
+authors = [{ name = "Questline" }]
+# The base install is the cloud client: stdlib only, installs in
+# seconds, carries login/film/linear/share. Local recording (watch,
+# shot, run) needs the [local] stack below, and push and pr read what
+# that recorder writes on disk; the CLI names the install line when a
+# local command runs without it.
+dependencies = []
+
+[project.optional-dependencies]
+local = [
+    "pillow>=10.0",
+    "websockets>=12.0",
+    # Playwright for the driver API; browsers are never downloaded,
+    # questline drives the Chrome already on the machine.
+    "playwright>=1.44",
+    # A full ffmpeg with the rawvideo demuxer: raw frames into the
+    # encoder render several times faster than the JPEG handoff the
+    # Playwright build requires.
+    "imageio-ffmpeg>=0.6",
+]
+
+[project.scripts]
+qa = "runner.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["runner"]
+# The MCP server exposes the local watch loop and has no film tool, so
+# an agent that found it in site-packages would be handed the very
+# instructions the rest of the product retired. Nothing references it
+# outside this repo. It ships again when it can film.
+exclude = ["runner/mcp_server.py"]
+
+[tool.hatch.build.targets.wheel.force-include]
+".claude/skills/record-demo/SKILL.md" = "runner/assets/record-demo.md"
+"docs/install/AGENTS-snippet.md" = "runner/assets/AGENTS-snippet.md"
+
+[tool.hatch.build.targets.sdist]
+# The published archive carries the tool. Internal notes, the dashboard,
+# the marketing site, and the owner's drivers stay out.
+include = ["runner", "pyproject.toml", "docs/install"]
